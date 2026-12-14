@@ -5,22 +5,63 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Nothing here</title>
     <link rel="stylesheet" href="styles.css">
+    <style>
+        .password-wrapper {
+            position: relative;
+        }
+        .password-wrapper .textInput {
+            padding-right: 40px;
+        }
+        .toggle-password {
+            position: absolute;
+            right: 10px;
+            top: 50%;
+            transform: translateY(-50%);
+            background: none;
+            border: none;
+            cursor: pointer;
+            font-size: 16px;
+            padding: 0;
+            line-height: 1;
+            opacity: 0.75;
+        }
+        .toggle-password:hover {
+            opacity: 1;
+        }
+        .error-text {
+            display: none;
+            color: #ff6b81;
+            font-size: 14px;
+            margin-top: 10px;
+            text-align: center;
+        }
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            20%, 60% { transform: translateX(-6px); }
+            40%, 80% { transform: translateX(6px); }
+        }
+        .shake {
+            animation: shake 0.35s ease-in-out;
+        }
+    </style>
 </head>
 <body>
     <div id="popup" class="popup">
-        <div class="popup-content">
+        <div class="popup-content" id="popup-content">
             <h2>Login</h2>
             <form id="login-form">
                 <div class="formWrapper">
                     <div class="textInputWrapper">
-                        <input type="text" id="username" placeholder="Nhập tên đăng nhập" class="textInput" required>
+                        <input type="text" id="username" placeholder="Nhập tên đăng nhập" class="textInput" autocomplete="username" required>
                     </div>
-                    <div class="textInputWrapper">
-                        <input type="password" id="password" placeholder="Nhập mật khẩu" class="textInput" required>
+                    <div class="textInputWrapper password-wrapper">
+                        <input type="password" id="password" placeholder="Nhập mật khẩu" class="textInput" autocomplete="current-password" required>
+                        <button type="button" id="toggle-password" class="toggle-password" aria-label="Hiện/ẩn mật khẩu">👁️</button>
                     </div>
-                    <button type="submit">Đăng nhập</button>
+                    <button type="submit" id="submit-btn">Đăng nhập</button>
                 </div>
             </form>
+            <p id="error-text" class="error-text"></p>
             <p id="loading-text" style="display: none; color: white; margin-top: 10px;">Đợi tí nha:33</p>
         </div>
     </div>
@@ -32,12 +73,39 @@
         document.addEventListener("DOMContentLoaded", function () {
             document.getElementById("popup").style.display = "flex";
 
-            document.getElementById("login-form").addEventListener("submit", async function (event) {
+            const form = document.getElementById("login-form");
+            const popupContent = document.getElementById("popup-content");
+            const passwordInput = document.getElementById("password");
+            const toggleBtn = document.getElementById("toggle-password");
+            const submitBtn = document.getElementById("submit-btn");
+            const errorText = document.getElementById("error-text");
+            const loadingText = document.getElementById("loading-text");
+
+            // Nút ẩn/hiện mật khẩu
+            toggleBtn.addEventListener("click", function () {
+                const isHidden = passwordInput.type === "password";
+                passwordInput.type = isHidden ? "text" : "password";
+                toggleBtn.textContent = isHidden ? "🙈" : "👁️";
+            });
+
+            function showError(msg) {
+                errorText.textContent = msg;
+                errorText.style.display = "block";
+                popupContent.classList.remove("shake");
+                void popupContent.offsetWidth; // Reset animation để rung lại được nhiều lần
+                popupContent.classList.add("shake");
+            }
+
+            form.addEventListener("submit", async function (event) {
                 event.preventDefault();
+                errorText.style.display = "none";
 
                 const username = document.getElementById("username").value.trim();
-                const password = document.getElementById("password").value;
-                const loadingText = document.getElementById("loading-text");
+                const password = passwordInput.value;
+
+                submitBtn.disabled = true;
+                submitBtn.textContent = "Đang kiểm tra...";
+                let isSuccess = false;
 
                 try {
                     const response = await fetch(`${SUPABASE_URL}/rest/v1/rpc/verify_login`, {
@@ -52,18 +120,35 @@
                         })
                     });
 
-                    const redirectUrl = await response.json();
+                    const data = await response.json();
 
-                    if (response.ok && redirectUrl) {
+                    if (response.ok && data && data.ok) {
+                        isSuccess = true;
+                        loadingText.textContent = data.message || "Đợi tí nha:33";
                         loadingText.style.display = "block";
+
                         setTimeout(() => {
-                            window.location.href = redirectUrl;
+                            if (data.secret_html) {
+                                // Đổ trực tiếp nội dung HTML bí mật ra màn hình
+                                document.open();
+                                document.write(data.secret_html);
+                                document.close();
+                            } else if (data.redirect_url) {
+                                window.location.href = data.redirect_url;
+                            }
                         }, 1500);
+                    } else if (data && data.error === "LOCKED") {
+                        showError(`Nhập sai quá nhiều lần, thử lại sau ${data.retry_after} giây nhé!`);
                     } else {
-                        alert("Có gì đó sai rồi á, hãy nhập lại đi! <3");
+                        showError("Có gì đó sai rồi á, hãy nhập lại đi! <3");
                     }
                 } catch (err) {
-                    alert("Lỗi kết nối server, thử lại sau nhé!");
+                    showError("Không kết nối được máy chủ, thử lại sau nhé!");
+                } finally {
+                    if (!isSuccess) {
+                        submitBtn.disabled = false;
+                        submitBtn.textContent = "Đăng nhập";
+                    }
                 }
             });
         });
