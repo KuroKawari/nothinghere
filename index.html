@@ -10,20 +10,20 @@
             position: relative;
         }
         .password-wrapper .textInput {
-            padding-right: 40px;
+            box-sizing: border-box;
+            padding-right: 38px;
         }
         .toggle-password {
             position: absolute;
-            right: 10px;
+            right: 12px;
             top: 50%;
             transform: translateY(-50%);
-            background: none;
-            border: none;
             cursor: pointer;
             font-size: 16px;
-            padding: 0;
             line-height: 1;
+            user-select: none;
             opacity: 0.75;
+            z-index: 2;
         }
         .toggle-password:hover {
             opacity: 1;
@@ -56,7 +56,7 @@
                     </div>
                     <div class="textInputWrapper password-wrapper">
                         <input type="password" id="password" placeholder="Nhập mật khẩu" class="textInput" autocomplete="current-password" required>
-                        <button type="button" id="toggle-password" class="toggle-password" aria-label="Hiện/ẩn mật khẩu">👁️</button>
+                        <span id="toggle-password" class="toggle-password" aria-label="Hiện/ẩn mật khẩu">👁️</button>
                     </div>
                     <button type="submit" id="submit-btn">Đăng nhập</button>
                 </div>
